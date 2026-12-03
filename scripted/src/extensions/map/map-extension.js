@@ -11,9 +11,11 @@
  * parameters are:
  *  bundle [true|false]: load extension files one by one or bundled in one file,
  *       defaults to true
- *  service [google|google2]: which mapping service to draw upon,
+ *  service [google|google2|leaflet]: which mapping service to draw upon,
  *       defaults to google (v3)
  *  gmapKey: only necessary when using google2 service
+ *  leafletCss: optional custom Leaflet CSS URL when using leaflet service
+ *  leafletJs: optional custom Leaflet JS URL when using leaflet service
  *  mapPrefix <String>: Which host to find Timeline, defaults to
  *    "http://api.simile-widgets.org"
  */
@@ -35,6 +37,8 @@ Exhibit.onjQueryLoaded(function() {
                 "bundle": true,
                 "gmapKey": null,
                 "service": "google",
+                "leafletCss": "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css",
+                "leafletJs": "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
                 "mapPrefix": proto + "//api.simile-widgets.org"
             },
             "urlPrefix": null,
@@ -66,6 +70,8 @@ Exhibit.onjQueryLoaded(function() {
             "bundle": Boolean,
             "service": String,
             "gmapKey": String,
+            "leafletCss": String,
+            "leafletJs": String,
             "mapPrefix": String
         };
         
@@ -101,7 +107,15 @@ Exhibit.onjQueryLoaded(function() {
         cssURLs = [];
         var APIKey = Exhibit.jQuery('link[rel=exhibit-extension][data-ex-apikey]').data("ex-apikey") ? Exhibit.jQuery('link[rel=exhibit-extension][data-ex-apikey]').data("ex-apikey") : Exhibit.jQuery('link[rel=exhibit-extension][data-apikey]').data("apikey");
         var keyString = APIKey ? "key=" + APIKey + "&" : "";
-        if (Exhibit.MapExtension.params.service === "google2" &&
+        if (Exhibit.MapExtension.params.service === "leaflet") {
+            if (typeof L === "undefined") {
+                cssURLs.push(Exhibit.MapExtension.params.leafletCss);
+                scriptURLs.push(Exhibit.MapExtension.params.leafletJs);
+            }
+            if (!Exhibit.MapExtension.params.bundle) {
+                javascriptFiles.push("leaflet-map-view.js");
+            }
+        } else if (Exhibit.MapExtension.params.service === "google2" &&
                    typeof GMap2 === "undefined") {
             if (typeof Exhibit.params.gmapKey !== "undefined") {
                 scriptURLs.push(proto + "//maps.google.com/maps?" + keyString + "callback=Exhibit.MapExtension.gmapCallback&async=2" + Exhibit.params.gmapKey);
@@ -139,7 +153,16 @@ Exhibit.onjQueryLoaded(function() {
             scriptURLs.push(Exhibit.MapExtension.urlPrefix + "locales/" + localesToLoad[i] + "/locale.js");
         }
 
-        if (Exhibit.MapExtension.params.service === "google") {//v3
+        if (Exhibit.MapExtension.params.service === "leaflet") {
+            pollLoading = function() {
+                if (typeof L === "undefined") {
+                    setTimeout(pollLoading, 200);
+                } else {
+                    Exhibit.jQuery(document).trigger("delayFinished.exhibit", delayID);
+                }
+            };
+            pollLoading();
+        } else if (Exhibit.MapExtension.params.service === "google") {//v3
             Exhibit.MapExtension.gmapCallback = function () {
                 Exhibit.jQuery(document).trigger("delayFinished.exhibit", delayID);
             }
